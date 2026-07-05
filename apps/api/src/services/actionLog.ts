@@ -38,7 +38,7 @@ type ActionSummary = {
 export type ActionLogFilterOptions = {
   limit?: number;
   offset?: number;
-  platform?: string;
+  platform?: string | string[];
   account?: string;
   status?: ActionLogStatus;
   action?: string;
@@ -173,11 +173,16 @@ const queryDbLogs = async (
   if (!pool) return { records: [], total: 0 };
 
   const conditions: string[] = [];
-  const values: (string | number)[] = [];
+  const values: (string | number | string[])[] = [];
 
   if (options.platform) {
-    values.push(options.platform);
-    conditions.push(`platform = $${values.length}`);
+    if (Array.isArray(options.platform)) {
+      values.push(options.platform);
+      conditions.push(`platform = ANY($${values.length})`);
+    } else {
+      values.push(options.platform);
+      conditions.push(`platform = $${values.length}`);
+    }
   }
   if (options.account) {
     values.push(options.account);
@@ -270,7 +275,13 @@ const filterFileLogs = (
   options: ActionLogFilterOptions,
 ): ActionLogRecord[] => {
   return entries.filter((entry) => {
-    if (options.platform && entry.platform !== options.platform) return false;
+    if (options.platform) {
+      if (Array.isArray(options.platform)) {
+        if (!options.platform.includes(entry.platform)) return false;
+      } else {
+        if (entry.platform !== options.platform) return false;
+      }
+    }
     if (options.account && entry.account !== options.account) return false;
     if (options.status && entry.status !== options.status) return false;
     if (options.action && entry.action !== options.action) return false;

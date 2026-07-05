@@ -228,6 +228,12 @@ const apiEndpoints = [
   // Action logs
   {
     method: 'GET',
+    path: '/api/actions/unified',
+    auth: true,
+    description: 'List unified action logs from IG and Twitter',
+  },
+  {
+    method: 'GET',
     path: '/api/actions',
     auth: true,
     description: 'List action logs with filtering',
@@ -1195,6 +1201,45 @@ router.get('/scrape-followers', scrapeLimiter, async (req: Request, res: Respons
       error: getErrorMessage(error),
     });
     res.status(500).send('Error scraping followers.');
+  }
+});
+
+router.get('/actions/unified', async (req: Request, res: Response) => {
+  try {
+    // Parse pagination params
+    const rawLimit = Number(req.query.limit);
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 20;
+    const rawOffset = Number(req.query.offset);
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? rawOffset : 0;
+
+    // Parse filter params
+    const account = typeof req.query.account === 'string' ? req.query.account : undefined;
+    const status =
+      req.query.status === 'success' || req.query.status === 'error' ? req.query.status : undefined;
+    const action = typeof req.query.action === 'string' ? req.query.action : undefined;
+    const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : undefined;
+    const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : undefined;
+    const errorKeyword =
+      typeof req.query.errorKeyword === 'string' ? req.query.errorKeyword : undefined;
+    const sort = req.query.sort === 'asc' ? 'asc' : 'desc';
+
+    const result = await listActionLogs({
+      limit,
+      offset,
+      account,
+      platform: ['instagram', 'twitter', 'ig', 'x'], // Merge both platforms
+      status,
+      action,
+      fromDate,
+      toDate,
+      errorKeyword,
+      sort,
+    });
+
+    return res.json(result);
+  } catch (error) {
+    logger.error('Unified actions listing error:', error);
+    return res.status(500).json({ error: 'Failed to load unified action logs' });
   }
 });
 
